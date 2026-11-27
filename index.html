@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maison · Température & humidité</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #F2F3EF;
+    --card: #FFFFFF;
+    --border: #E4E6E0;
+    --text: #1D232B;
+    --muted: #5F6873;
+    --soft: #EEF0EA;
+    --blue: #2F6FDB;
+    --green: #1F9D63;
+    --orange: #D9730D;
+    --red: #D6334A;
+    --temp: #E8710A;
+    --hum: #1B8FC9;
+    --shadow: 0 1px 2px rgba(20,30,40,0.04), 0 4px 16px rgba(20,30,40,0.05);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: Inter, -apple-system, 'Segoe UI', sans-serif; }
+
+  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 18px 40px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .hello small { display: block; font-size: 13px; color: var(--muted); font-weight: 500; }
+  .hello h1 { margin: 2px 0 0; font-size: 26px; font-weight: 700; letter-spacing: -0.3px; }
+  .head-right { display: flex; align-items: center; gap: 10px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 7px 12px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+  .chip .dot { width: 8px; height: 8px; border-radius: 50%; background: #B8BEC6; }
+  .chip .dot.on { background: var(--green); }
+  .chip .dot.off { background: var(--red); }
+  .icon-btn { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--text); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .icon-btn:hover { background: var(--soft); }
+  .icon-btn.spin svg { animation: spin 0.7s linear; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .tiles { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; margin-bottom: 14px; }
+  @media (max-width: 720px) { .tiles { grid-template-columns: 1fr; } }
+  .tile { background: var(--card); border: 1px solid var(--border); border-radius: 22px; padding: 20px; box-shadow: var(--shadow); }
+  .tile-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .tile-title svg { width: 18px; height: 18px; }
+
+  /* Jauge température */
+  .temp-tile { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+  .gauge { position: relative; width: 190px; height: 190px; flex-shrink: 0; margin: 0 auto; }
+  .gauge svg { width: 100%; height: 100%; transform: rotate(135deg); }
+  .gauge .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .gauge .val { font-size: 42px; font-weight: 700; letter-spacing: -1px; }
+  .gauge .val sup { font-size: 18px; font-weight: 600; margin-left: 2px; }
+  .gauge .lbl { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .temp-side { flex: 1 1 160px; display: flex; flex-direction: column; gap: 14px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 5px 11px; border-radius: 999px; align-self: flex-start; }
+  .mini { display: flex; gap: 18px; }
+  .mini div { font-size: 12.5px; color: var(--muted); }
+  .mini b { display: block; font-size: 17px; color: var(--text); margin-top: 2px; }
+
+  /* Humidité */
+  .hum-tile { display: flex; flex-direction: column; gap: 16px; }
+  .hum-val { font-size: 48px; font-weight: 700; letter-spacing: -1px; line-height: 1; }
+  .hum-val span { font-size: 22px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+  .bar { position: relative; height: 12px; border-radius: 999px; background: var(--soft); overflow: visible; }
+  .bar .ideal { position: absolute; left: 40%; width: 20%; top: 0; bottom: 0; background: rgba(31,157,99,0.18); border-radius: 4px; }
+  .bar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--hum); opacity: 0.85; }
+  .bar .knob { position: absolute; top: 50%; width: 18px; height: 18px; margin-left: -9px; margin-top: -9px; border-radius: 50%; background: #fff; border: 3px solid var(--hum); }
+  .bar-scale { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+  .comfort { display: flex; align-items: center; gap: 12px; background: var(--soft); border-radius: 16px; padding: 12px 14px; font-size: 13.5px; }
+  .comfort svg { width: 22px; height: 22px; flex-shrink: 0; }
+  .comfort b { display: block; font-size: 14px; }
+  .comfort span { color: var(--muted); font-size: 12.5px; }
+
+  .section { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 26px 0 12px; flex-wrap: wrap; }
+  .section h2 { margin: 0; font-size: 17px; font-weight: 700; }
+  .seg { display: inline-flex; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 3px; }
+  .seg button { border: 0; background: transparent; color: var(--muted); font: 600 13px Inter, sans-serif; padding: 8px 14px; border-radius: 9px; cursor: pointer; min-height: 36px; }
+  .seg button.active { background: var(--text); color: #fff; }
+
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 720px) { .charts { grid-template-columns: 1fr; } }
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 12px; }
+  .chart-head .range { font-size: 12.5px; color: var(--muted); }
+  .chart-wrap { position: relative; height: 210px; }
+  .stats { display: flex; gap: 8px; margin-top: 14px; }
+  .stats div { flex: 1; background: var(--soft); border-radius: 12px; padding: 9px 10px; font-size: 11.5px; color: var(--muted); }
+  .stats b { display: block; font-size: 15px; color: var(--text); margin-top: 2px; }
+
+  .notice { border-radius: 14px; padding: 12px 14px; font-size: 13px; margin-bottom: 14px; display: none; line-height: 1.5; }
+  .notice.demo { background: #FFF6E5; border: 1px solid #F3DDB0; color: #6B4A0E; }
+  .notice.err { background: #FDECEE; border: 1px solid #F5C2C9; color: #8A1C2C; }
+  .notice code { font-weight: 600; }
+  footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 26px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="hello">
+      <small id="greeting">Bonjour</small>
+      <h1>Climat de la maison</h1>
+    </div>
+    <div class="head-right">
+      <div class="chip"><span class="dot" id="statusDot"></span><span id="updateTime">Connexion…</span></div>
+      <button class="icon-btn" id="refreshBtn" aria-label="Actualiser">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="notice demo" id="demoBox">Mode démo : données fictives. Renseigne <code>CHANNEL_ID</code> dans le code pour afficher tes vraies mesures.</div>
+  <div class="notice err" id="warnBox"></div>
+
+  <div class="tiles">
+    <!-- Température -->
+    <div class="tile">
+      <div class="tile-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"></path></svg>
+        Température
+      </div>
+      <div class="temp-tile">
+        <div class="gauge" role="img" aria-label="Jauge de température">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <circle cx="100" cy="100" r="84" fill="none" stroke="#EEF0EA" stroke-width="16" stroke-linecap="round" stroke-dasharray="395.8 527.8"></circle>
+            <circle id="gaugeArc" cx="100" cy="100" r="84" fill="none" stroke="#1F9D63" stroke-width="16" stroke-linecap="round" stroke-dasharray="0 527.8" style="transition: stroke-dasharray .6s ease, stroke .6s ease"></circle>
+          </svg>
+          <div class="center">
+            <div class="val" id="tempNow">—<sup>°C</sup></div>
+            <div class="lbl">10 °C — 35 °C</div>
+          </div>
+        </div>
+        <div class="temp-side">
+          <span class="pill" id="tempZone">—</span>
+          <div class="mini">
+            <div>Min 24 h<b id="tMin24">—</b></div>
+            <div>Max 24 h<b id="tMax24">—</b></div>
+          </div>
+          <div class="mini">
+            <div>Tendance 1 h<b id="tTrend">—</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Humidité -->
+    <div class="tile hum-tile">
+      <div class="tile-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.7s-6.5 7.2-6.5 11.8a6.5 6.5 0 0 0 13 0C18.5 9.9 12 2.7 12 2.7z"></path></svg>
+        Humidité
+      </div>
+      <div class="hum-val" id="humNow">—<span>%</span></div>
+      <div>
+        <div class="bar">
+          <div class="ideal"></div>
+          <div class="fill" id="humFill" style="width: 0%"></div>
+          <div class="knob" id="humKnob" style="left: 0%"></div>
+        </div>
+        <div class="bar-scale"><span>0 %</span><span>Zone idéale 40–60 %</span><span>100 %</span></div>
+      </div>
+      <div class="comfort" id="comfortBox">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>
+        <div><b id="comfortTitle">—</b><span id="comfortTxt"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Historique</h2>
+    <div class="seg" id="periodSeg">
+      <button data-p="6h">6 h</button>
+      <button data-p="24h" class="active">24 h</button>
+      <button data-p="7j">7 j</button>
+      <button data-p="30j">30 j</button>
+    </div>
+  </div>
+
+  <div class="charts">
+    <div class="tile">
+      <div class="chart-head"><div class="tile-title" style="color: var(--text)">Température</div><span class="range" id="tempRange"></span></div>
+      <div class="chart-wrap"><canvas id="chartTemp"></canvas></div>
+      <div class="stats">
+        <div>Min<b id="tMin">—</b></div><div>Moyenne<b id="tAvg">—</b></div><div>Max<b id="tMax">—</b></div>
+      </div>
+    </div>
+    <div class="tile">
+      <div class="chart-head"><div class="tile-title" style="color: var(--text)">Humidité</div><span class="range" id="humRange"></span></div>
+      <div class="chart-wrap"><canvas id="chartHum"></canvas></div>
+      <div class="stats">
+        <div>Min<b id="hMin">—</b></div><div>Moyenne<b id="hAvg">—</b></div><div>Max<b id="hMax">—</b></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Capteur SHT41 · ESP32 · données ThingSpeak · mise à jour automatique toutes les minutes</footer>
+</div>
+
+<script>
+// ================== À PERSONNALISER ==================
+const CHANNEL_ID   = '3600385'; // vide = mode démo
+const READ_API_KEY = '';    // Read API Key (laisser vide si le canal est public)
+const PERIODE_ENVOI_S = 60; // doit correspondre à PERIODE_ENVOI de l'ESP32
+// =====================================================
+
+const PERIODES = {
+  '6h':  { params: 'minutes=360',         fmt: { hour: '2-digit', minute: '2-digit' } },
+  '24h': { params: 'minutes=1440',        fmt: { hour: '2-digit', minute: '2-digit' } },
+  '7j':  { params: 'days=7&average=60',   fmt: { weekday: 'short', hour: '2-digit' } },
+  '30j': { params: 'days=30&average=240', fmt: { day: '2-digit', month: 'short' } }
+};
+const T_MIN = 10, T_MAX = 35, ARC = 395.8, CIRC = 527.8;
+let periode = '24h', chartTemp = null, chartHum = null;
+
+const $ = id => document.getElementById(id);
+const fmt1 = v => v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+function zoneTemp(t) {
+  if (t < 18) return { txt: 'Frais', col: '#2F6FDB', bg: '#E7EFFC' };
+  if (t < 24) return { txt: 'Confortable', col: '#1F9D63', bg: '#E3F4EB' };
+  if (t < 28) return { txt: 'Tiède', col: '#D9730D', bg: '#FCEEDF' };
+  return { txt: 'Chaud', col: '#D6334A', bg: '#FBE6E9' };
+}
+function confort(t, h) {
+  if (t < 18) return ['Un peu frais', 'Pense à monter le chauffage.', '#2F6FDB'];
+  if (t >= 28) return ['Trop chaud', 'Aère ou ferme les volets.', '#D6334A'];
+  if (h > 65) return ['Air humide', 'Aère quelques minutes pour éviter la condensation.', '#1B8FC9'];
+  if (h < 35) return ['Air sec', 'Un humidificateur ou une plante peuvent aider.', '#D9730D'];
+  return ['Ambiance agréable', 'Température et humidité dans la zone de confort.', '#1F9D63'];
+}
+
+// ---------- Données ----------
+async function lireJSON(url) {
+  const r = await fetch(url, { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+const cle = (sep) => READ_API_KEY ? `${sep}api_key=${READ_API_KEY}` : '';
+const conv = f => ({ d: new Date(f.created_at), t: parseFloat(f.field1), h: parseFloat(f.field2) });
+const valide = x => !isNaN(x.t) && !isNaN(x.h);
+
+async function serieThingSpeak(params) {
+  const j = await lireJSON(`https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?${params}${cle('&')}`);
+  if (!j.feeds) throw new Error('réponse inattendue (canal privé sans clé de lecture ?)');
+  return j.feeds.map(conv).filter(valide);
+}
+
+function serieDemo(p) {
+  const heures = { '6h': 6, '24h': 24, '7j': 168, '30j': 720 }[p];
+  const pas = { '6h': 5, '24h': 10, '7j': 60, '30j': 240 }[p];
+  const now = Date.now(), out = [];
+  for (let m = heures * 60; m >= 0; m -= pas) {
+    const d = new Date(now - m * 60000);
+    const cyc = Math.sin((d.getHours() + d.getMinutes() / 60 - 9) / 24 * 2 * Math.PI);
+    out.push({ d,
+      t: 20.6 + 1.6 * cyc + 0.6 * Math.sin(d.getDate() * 1.3) + 0.15 * Math.sin(m * 0.7),
+      h: 55 - 5 * cyc + 3 * Math.sin(d.getDate() * 0.9) + 0.8 * Math.sin(m * 1.1) });
+  }
+  return out;
+}
+
+// ---------- Graphiques ----------
+function dessiner(ancien, id, labels, data, couleur, unite) {
+  if (ancien) ancien.destroy();
+  const ctx = $(id).getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 210);
+  grad.addColorStop(0, couleur + '33'); grad.addColorStop(1, couleur + '00');
+  return new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets: [{ data, borderColor: couleur, backgroundColor: grad, borderWidth: 2.5, fill: true, tension: 0.35,
+      pointRadius: 0, pointHoverRadius: 5, pointHoverBackgroundColor: '#fff', pointHoverBorderColor: couleur, pointHoverBorderWidth: 2 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: { grid: { display: false }, border: { display: false }, ticks: { color: '#5F6873', font: { family: 'Inter', size: 11 }, maxTicksLimit: 6, maxRotation: 0 } },
+        y: { grid: { color: '#EEF0EA' }, border: { display: false }, ticks: { color: '#5F6873', font: { family: 'Inter', size: 11 }, maxTicksLimit: 5,
+             callback: v => v.toLocaleString('fr-FR') + unite } }
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: { backgroundColor: '#1D232B', titleColor: '#C9CED4', bodyColor: '#fff', padding: 10, cornerRadius: 10, displayColors: false,
+          bodyFont: { family: 'Inter', weight: '600' }, titleFont: { family: 'Inter' },
+          callbacks: { label: c => fmt1(c.raw) + unite } }
+      }
+    }
+  });
+}
+const stats = a => ({ min: Math.min(...a), max: Math.max(...a), avg: a.reduce((x, y) => x + y, 0) / a.length });
+
+// ---------- Affichage ----------
+function afficherActuel(dernier, serie24) {
+  const z = zoneTemp(dernier.t);
+  $('tempNow').innerHTML = `${fmt1(dernier.t)}<sup>°C</sup>`;
+  $('tempZone').textContent = z.txt;
+  $('tempZone').style.color = z.col; $('tempZone').style.background = z.bg;
+  const frac = Math.min(1, Math.max(0, (dernier.t - T_MIN) / (T_MAX - T_MIN)));
+  $('gaugeArc').setAttribute('stroke-dasharray', `${(ARC * frac).toFixed(1)} ${CIRC}`);
+  $('gaugeArc').setAttribute('stroke', z.col);
+
+  const h = Math.max(0, Math.min(100, dernier.h));
+  $('humNow').innerHTML = `${Math.round(h)}<span>%</span>`;
+  $('humFill').style.width = h + '%';
+  $('humKnob').style.left = h + '%';
+
+  const [titre, txt, col] = confort(dernier.t, dernier.h);
+  $('comfortTitle').textContent = titre; $('comfortTxt').textContent = txt;
+  $('comfortBox').querySelector('svg').style.color = col;
+
+  if (serie24.length) {
+    const s = stats(serie24.map(x => x.t));
+    $('tMin24').textContent = fmt1(s.min) + ' °C';
+    $('tMax24').textContent = fmt1(s.max) + ' °C';
+    const ilYa1h = serie24.filter(x => dernier.d - x.d >= 3600000).pop();
+    if (ilYa1h) {
+      const dt = dernier.t - ilYa1h.t;
+      const fl = Math.abs(dt) < 0.2 ? '→ stable' : (dt > 0 ? '↗ +' : '↘ ') + fmt1(dt) + ' °C';
+      $('tTrend').textContent = Math.abs(dt) < 0.2 ? '→ stable' : fl;
+    }
+  }
+
+  const ageS = (Date.now() - dernier.d.getTime()) / 1000;
+  const enLigne = ageS < PERIODE_ENVOI_S * 3;
+  $('statusDot').className = 'dot ' + (enLigne ? 'on' : 'off');
+  const ago = ageS < 90 ? `il y a ${Math.round(ageS)} s` : ageS < 5400 ? `il y a ${Math.round(ageS / 60)} min` : 'il y a longtemps';
+  $('updateTime').textContent = enLigne ? `En ligne · ${ago}` : `Hors ligne · ${ago}`;
+}
+
+function afficherHistorique(serie) {
+  if (!serie.length) return;
+  const labels = serie.map(x => x.d.toLocaleString('fr-FR', PERIODES[periode].fmt));
+  const T = serie.map(x => Math.round(x.t * 10) / 10), H = serie.map(x => Math.round(x.h * 10) / 10);
+  chartTemp = dessiner(chartTemp, 'chartTemp', labels, T, '#E8710A', ' °C');
+  chartHum  = dessiner(chartHum,  'chartHum',  labels, H, '#1B8FC9', ' %');
+  const st = stats(T), sh = stats(H);
+  $('tMin').textContent = fmt1(st.min) + ' °C'; $('tAvg').textContent = fmt1(st.avg) + ' °C'; $('tMax').textContent = fmt1(st.max) + ' °C';
+  $('hMin').textContent = Math.round(sh.min) + ' %'; $('hAvg').textContent = Math.round(sh.avg) + ' %'; $('hMax').textContent = Math.round(sh.max) + ' %';
+  $('tempRange').textContent = `${fmt1(st.min)} – ${fmt1(st.max)} °C`;
+  $('humRange').textContent = `${Math.round(sh.min)} – ${Math.round(sh.max)} %`;
+}
+
+async function actualiser() {
+  const btn = $('refreshBtn');
+  btn.classList.remove('spin'); void btn.offsetWidth; btn.classList.add('spin');
+  const hr = new Date().getHours();
+  $('greeting').textContent = hr < 6 ? 'Bonne nuit' : hr < 18 ? 'Bonjour' : 'Bonsoir';
+  const demo = !CHANNEL_ID;
+  $('demoBox').style.display = demo ? 'block' : 'none';
+  try {
+    let serie24, serie;
+    if (demo) {
+      serie24 = serieDemo('24h');
+      serie = periode === '24h' ? serie24 : serieDemo(periode);
+    } else {
+      serie24 = await serieThingSpeak(PERIODES['24h'].params);
+      serie = periode === '24h' ? serie24 : await serieThingSpeak(PERIODES[periode].params);
+    }
+    $('warnBox').style.display = 'none';
+    if (serie24.length) afficherActuel(serie24[serie24.length - 1], serie24);
+    afficherHistorique(serie);
+  } catch (e) {
+    $('statusDot').className = 'dot off';
+    $('updateTime').textContent = 'Erreur de connexion';
+    $('warnBox').style.display = 'block';
+    $('warnBox').innerHTML = `Impossible de lire le canal ThingSpeak (<code>${e.message}</code>). Vérifie <code>CHANNEL_ID</code> et, si le canal est privé, <code>READ_API_KEY</code>.`;
+  }
+}
+
+document.querySelectorAll('#periodSeg button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#periodSeg button').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); periode = b.dataset.p; actualiser();
+}));
+$('refreshBtn').addEventListener('click', actualiser);
+actualiser();
+setInterval(actualiser, 60000);
+</script>
+</body>
+</html>
